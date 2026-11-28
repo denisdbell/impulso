@@ -545,7 +545,8 @@ function instalarOfertasYCobranza() {
       seed('Mensaje de WhatsApp de oferta', OFFER_WA_DEFAULT);
       seed('Mensaje de WhatsApp de rechazo', REJECT_WA_DEFAULT);
       seed('Días para plazo final de cobranza', '7');
-      done.push('ajustes «Mensaje de WhatsApp de oferta/rechazo» + «Días para plazo final de cobranza»');
+      seed('WhatsApp — Idioma de contrato firmado', 'es_AR');
+      done.push('ajustes «Mensaje de WhatsApp de oferta/rechazo» + «Días para plazo final de cobranza» + «WhatsApp — Idioma de contrato firmado»');
     } catch (e) { logError_('instalarOfertasYCobranza:settings', e); }
     // 3) Columna «Cobranza final 📲» en «Estudio de Recordatorios» (reconstruye la lista si existe).
     try {
@@ -1100,6 +1101,7 @@ function setupSettings_(ss) {
     ['Mensaje de WhatsApp de rechazo', REJECT_WA_DEFAULT],
     ['Días para plazo final de cobranza', '7'],
     ['WhatsApp — Plantilla de contrato firmado', 'contrato_firmado'],
+    ['WhatsApp — Idioma de contrato firmado', 'es_AR'],
     ['Límite inicial (préstamo nuevo)', '150000'],
     ['Incremento de graduación', '50000'],
     ['Límite máximo por historial (graduación)', '500000'],
@@ -3342,7 +3344,7 @@ function remWhatsappFormula_(loan, dueDate, amount, daysUntil, fin) {
       'Total a pagar hoy: ' + fmtMoney_(toClear) + nl +
       'Por favor regularizá tu pago. ' + empresa;
   }
-  return '=HYPERLINK("https://web.whatsapp.com/send?phone=' + num + '&text=' + encodeURIComponent(msg) + '","📲 WhatsApp")';
+  return '=HYPERLINK("https://wa.me/' + num + '?text=' + encodeURIComponent(msg) + '","📲 WhatsApp")';
 }
 
 /** Fórmula «=HYPERLINK» que abre WhatsApp al prestatario con el ENLACE al formulario de
@@ -3355,7 +3357,7 @@ function freezeFormWaFormula_(loan) {
   const url = base + '?page=congelar&loan=' + encodeURIComponent(loan.loanId) + (loan.token ? '&t=' + encodeURIComponent(loan.token) : '');
   const msg = 'Hola ' + name + ' 👋 Tu préstamo ' + loan.loanId + ' está vencido. Si no podés pagar ahora, ' +
     'podés pedir CONGELAR la mora (que deje de crecer) acá, con un plazo de hasta 2 semanas: ' + url + ' — ' + companyName_();
-  return '=HYPERLINK("https://web.whatsapp.com/send?phone=' + num + '&text=' + encodeURIComponent(msg) + '","📲 Congelar")';
+  return '=HYPERLINK("https://wa.me/' + num + '?text=' + encodeURIComponent(msg) + '","📲 Congelar")';
 }
 
 /** Fórmula «=HYPERLINK» que abre WhatsApp con el ENLACE al formulario de PLAN DE PAGO (?page=plan).
@@ -3368,7 +3370,7 @@ function planFormWaFormula_(loan) {
   const url = base + '?page=plan&loan=' + encodeURIComponent(loan.loanId) + (loan.token ? '&t=' + encodeURIComponent(loan.token) : '');
   const msg = 'Hola ' + name + ' 👋 Tu préstamo ' + loan.loanId + ' llegó al tope de mora. Podés pedir un ' +
     'PLAN DE PAGO (pago único, 4 o 6 cuotas) y frenar la mora acá: ' + url + ' — ' + companyName_();
-  return '=HYPERLINK("https://web.whatsapp.com/send?phone=' + num + '&text=' + encodeURIComponent(msg) + '","📋 Plan de pago")';
+  return '=HYPERLINK("https://wa.me/' + num + '?text=' + encodeURIComponent(msg) + '","📋 Plan de pago")';
 }
 
 /** Días de la semana en español (0=domingo) para los textos de fecha límite de cobranza. */
@@ -8596,7 +8598,11 @@ function submitSignature(loanId, dni, signatureDataUrl, agree, meta, token) {
         const toWa = (typeof waNumberAR_ === 'function') ? waNumberAR_(freshLoan.phone) : '';
         if (toWa) {
           const tplFirmado = String(getSetting_('WhatsApp — Plantilla de contrato firmado') || '').trim() || 'contrato_firmado';
-          sendWhatsAppTemplate_(toWa, tplFirmado, waConfig_().lang, signedWaParams_(freshLoan));
+          // Idioma PROPIO del contrato firmado: independiente de «WhatsApp — Idioma de plantilla» (que usa
+          // el recordatorio y puede estar en otro idioma). Si están en idiomas distintos, un solo ajuste
+          // compartido provoca error #132001 de Meta. Fallback a es_AR (Spanish ARG) si el ajuste está vacío.
+          const langFirmado = String(getSetting_('WhatsApp — Idioma de contrato firmado') || '').trim() || 'es_AR';
+          sendWhatsAppTemplate_(toWa, tplFirmado, langFirmado, signedWaParams_(freshLoan));
         } else { logError_('submitSignature:whatsapp', new Error('firmado sin teléfono válido: ' + loanId)); }
       }
     } catch (e) { logError_('submitSignature:whatsapp', e); }
@@ -11454,6 +11460,7 @@ function instalarAvisosVencimiento() {
       ['WhatsApp — Idioma de plantilla', 'es_AR'],
       ['WhatsApp — Días de aviso antes del vencimiento', '3'],
       ['WhatsApp — Plantilla de contrato firmado', 'contrato_firmado'],
+      ['WhatsApp — Idioma de contrato firmado', 'es_AR'],
       ['Mensaje de WhatsApp de aprobación', APPROVE_WA_DEFAULT],
       ['Mensaje de WhatsApp de oferta', OFFER_WA_DEFAULT],
       ['Mensaje de WhatsApp de rechazo', REJECT_WA_DEFAULT],
