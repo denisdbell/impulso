@@ -94,8 +94,8 @@ const VALIDATION_RULES = [
   ['V-22', 'Integridad', 'Migración', 'Al migrar, comparar cantidad de filas origen vs destino por hoja y abortar si difiere.', '—', 'BLOQUEA', 'ALTA'],
   ['V-23', 'Desembolso', 'Firma', 'Advertir si se desembolsa con Estado de Firma = PENDIENTE.', 'El contrato no está firmado. ¿Desembolsar igual?', 'ADVIERTE', 'ALTA'],
   ['V-24', 'Envío', 'Correo', 'Antes de enviar, verificar Correo válido = SÍ. Si no, registrar en Errores y avisar.', 'No se puede enviar: el correo del cliente es inválido.', 'BLOQUEA', 'ALTA'],
-  ['V-26', 'Formulario', 'Compromiso de pago', 'Acuse explícito obligatorio: devolución total al vencimiento, recargo por mora, acciones legales ante el impago y comunicación/plan de pago ante atrasos (condición para préstamos futuros).', 'Debe aceptar los compromisos de pago para enviar la solicitud.', 'BLOQUEA', 'ALTA'],
-  ['V-27', 'Formulario', 'Referencias', 'Tres referencias obligatorias (1.ª familiar no conviviente, 2.ª no familiar, 3.ª adicional de confianza) con nombre (mín. 10 caracteres), vínculo y teléfono argentino válido.', 'Completá las tres referencias con nombre (mín. 10 caracteres) y un teléfono argentino válido.', 'BLOQUEA', 'MEDIA'],
+  ['V-26', 'Formulario', 'Compromiso de pago', 'Acuse explícito obligatorio: devolución total al vencimiento, recargo por mora, acciones legales ante el impago, comunicación/plan de pago ante atrasos (condición para préstamos futuros), titularidad del préstamo (es a su nombre y de su exclusiva responsabilidad pagarlo aunque el dinero lo reciba un tercero), confirmación de referencias (mayores de 18, WhatsApp válido, contactables si no se ubica al solicitante) y consentimiento de datos (captura y almacenamiento de su información, Ley 25.326).', 'Debe aceptar los compromisos de pago para enviar la solicitud.', 'BLOQUEA', 'ALTA'],
+  ['V-27', 'Formulario', 'Referencias', 'Tres referencias obligatorias (1.ª familiar no conviviente, 2.ª no familiar, 3.ª adicional de confianza) con nombre (mín. 10 caracteres), vínculo y teléfono/WhatsApp argentino válido. Cada referencia debe ser mayor de 18 años y queda autorizada a ser contactada si no se logra comunicar con el solicitante (se acusa en el compromiso, V-26).', 'Completá las tres referencias con nombre (mín. 10 caracteres) y un teléfono/WhatsApp argentino válido.', 'BLOQUEA', 'MEDIA'],
   ['V-28', 'Formulario', 'Referencias', 'El teléfono de una referencia no puede ser igual al del solicitante ni repetirse entre las tres referencias.', 'El teléfono de una referencia no puede ser el del solicitante ni repetirse entre referencias.', 'BLOQUEA', 'MEDIA'],
   ['V-29', 'Formulario', 'Monto', 'El monto no puede superar el tope configurable (por defecto $500.000).', 'El monto máximo por préstamo es $500.000.', 'BLOQUEA', 'ALTA'],
   ['V-30', 'Formulario', 'Monto/Plazo', 'El plazo/tasa/cuotas se DERIVAN del monto: ≤$150.000→elige 15d/25% o 30d/50% (1 cuota); $150.000–$299.999→30d/50%/1; ≥$300.000→90d/100% en 3 a 6 cuotas mensuales (según el monto).', 'El plazo se calcula según el monto.', 'BLOQUEA', 'ALTA'],
@@ -1354,7 +1354,10 @@ function submitIntakeSmart(form) {
     // y comunicación ante atrasos como condición para préstamos futuros).
     if (!form.agreeRepay || !form.agreeMora || !form.agreeConseq || !form.agreeContact)
       throw new Error('Debe aceptar todos los compromisos de pago para enviar la solicitud.');
+    if (!form.agreeOwnLoan) throw new Error('Debe confirmar que el préstamo es a su nombre y es su responsabilidad pagarlo.');
+    if (!form.agreeRefs) throw new Error('Debe confirmar que sus referencias son mayores de 18 años, tienen WhatsApp válido y autoriza su contacto.');
     if (!form.agree) throw new Error('Debe aceptar los Términos y Condiciones para enviar la solicitud.');
+    if (!form.agreeData) throw new Error('Debe autorizar la captura y el almacenamiento de su información para enviar la solicitud.');
 
     // V-08 — fotos del DNI: obligatorias para TODOS (nuevos y existentes).
     if (!hasFile_(form.dniPhoto) || !hasFile_(form.cuilPhoto)) throw new Error('Subí ambas fotos del DNI, nítidas y completas.');
@@ -2839,6 +2842,7 @@ function intakeSmartHtml_(offer) {
           <!-- Paso 1: Identificación -->
           <div class="wstep active" data-step="1">
             <div class="secTitle">Identificación</div>
+          <div class="welcome newc" style="margin:4px 0 10px">💳 <b>Pagá a tiempo.</b> Devolver en la fecha acordada mejora tu historial y tu límite. Recordá que, una vez que tomás un préstamo <b>a tu nombre, es tuyo y es tu responsabilidad pagarlo</b> — aunque el dinero lo use o lo reciba otra persona.</div>
           <div class="warnbox">⚠️ Verificá que tu <b>correo</b> y <b>DNI</b> sean correctos: si tienen un error, no podremos completar el proceso.</div>
           <label>Correo electrónico <span class="req">*</span><input name="email" id="email" type="email" required></label>
           <small class="fieldErr" id="e_email"></small>
@@ -2876,7 +2880,7 @@ function intakeSmartHtml_(offer) {
           <div id="references">
             <div class="secTitle">Referencias</div>
             <div class="hint" style="margin-bottom:6px">Tres personas que puedan confirmar tus datos. La 1.ª debe ser un familiar directo que <b>no viva con vos</b>; la 2.ª, alguien no familiar (laboral o de confianza); la 3.ª, otra persona de confianza (familiar o no). Como máximo <b>una</b> de las tres puede ser cliente de Impulso Crédito.</div>
-            <div class="warnbox">⚠️ La información de las referencias debe ser <b>válida y verificable</b> (nombre y teléfono reales). Si no podemos confirmarlas, <b>no se aprobará el préstamo</b>.</div>
+            <div class="warnbox">⚠️ La información de las referencias debe ser <b>válida y verificable</b> (nombre y teléfono reales). Cada referencia debe ser <b>mayor de 18 años</b> y tener un <b>WhatsApp válido</b> donde podamos contactarla. Si no podemos confirmarlas, <b>no se aprobará el préstamo</b>. Si no logramos comunicarnos con vos, nos <b>comunicaremos con tus referencias</b>.</div>
             <label>Referencia 1 — Nombre y apellido <span class="req">*</span><input name="ref1Name" id="ref1Name" minlength="10" autocomplete="off" placeholder="Nombre del familiar"></label>
             <small class="fieldErr" id="e_ref1Name"></small>
             <div class="row2">
@@ -2887,7 +2891,7 @@ function intakeSmartHtml_(offer) {
                 <option value="Hijo/a">Hijo/a</option>
                 <option value="Otro familiar">Otro familiar (no conviviente)</option></select></label>
                 <small class="fieldErr" id="e_ref1Rel"></small></div>
-              <div><label>Teléfono <span class="req">*</span><input name="ref1Phone" id="ref1Phone" inputmode="tel" autocomplete="off" placeholder="11 XXXX XXXX"></label>
+              <div><label>Teléfono (WhatsApp) <span class="req">*</span><input name="ref1Phone" id="ref1Phone" inputmode="tel" autocomplete="off" placeholder="11 XXXX XXXX"></label>
                 <small class="fieldErr" id="e_ref1Phone"></small></div>
             </div>
             <label>Referencia 2 — Nombre y apellido <span class="req">*</span><input name="ref2Name" id="ref2Name" minlength="10" autocomplete="off" placeholder="Nombre de la referencia"></label>
@@ -2901,7 +2905,7 @@ function intakeSmartHtml_(offer) {
                 <option value="Amigo/a de larga data">Amigo/a de larga data</option>
                 <option value="Otro">Otro (no familiar)</option></select></label>
                 <small class="fieldErr" id="e_ref2Rel"></small></div>
-              <div><label>Teléfono <span class="req">*</span><input name="ref2Phone" id="ref2Phone" inputmode="tel" autocomplete="off" placeholder="11 XXXX XXXX"></label>
+              <div><label>Teléfono (WhatsApp) <span class="req">*</span><input name="ref2Phone" id="ref2Phone" inputmode="tel" autocomplete="off" placeholder="11 XXXX XXXX"></label>
                 <small class="fieldErr" id="e_ref2Phone"></small></div>
             </div>
             <label>Referencia 3 — Nombre y apellido <span class="req">*</span><input name="ref3Name" id="ref3Name" minlength="10" autocomplete="off" placeholder="Nombre de la referencia"></label>
@@ -2920,7 +2924,7 @@ function intakeSmartHtml_(offer) {
                 <option value="Amigo/a de larga data">Amigo/a de larga data</option>
                 <option value="Otro">Otro</option></select></label>
                 <small class="fieldErr" id="e_ref3Rel"></small></div>
-              <div><label>Teléfono <span class="req">*</span><input name="ref3Phone" id="ref3Phone" inputmode="tel" autocomplete="off" placeholder="11 XXXX XXXX"></label>
+              <div><label>Teléfono (WhatsApp) <span class="req">*</span><input name="ref3Phone" id="ref3Phone" inputmode="tel" autocomplete="off" placeholder="11 XXXX XXXX"></label>
                 <small class="fieldErr" id="e_ref3Phone"></small></div>
             </div>
           </div>
@@ -3043,10 +3047,19 @@ function intakeSmartHtml_(offer) {
             <label class="agree" id="agreeContactLabel"><input type="checkbox" name="agreeContact" id="agreeContact" required>
               <span>Entiendo que si me atraso y <b>no me comunico</b> ni <b>acuerdo un plan de pago</b>, <b>no se me otorgarán préstamos futuros</b>. <span class="req">*</span></span></label>
             <small class="fieldErr" id="e_agreeContact"></small>
+            <label class="agree" id="agreeOwnLoanLabel"><input type="checkbox" name="agreeOwnLoan" id="agreeOwnLoan" required>
+              <span>Entiendo que este préstamo es <b>a mi nombre</b> y que <b>es mi responsabilidad pagarlo</b>, aunque el dinero lo use o lo reciba otra persona. <span class="req">*</span></span></label>
+            <small class="fieldErr" id="e_agreeOwnLoan"></small>
+            <label class="agree" id="agreeRefsLabel"><input type="checkbox" name="agreeRefs" id="agreeRefs" required>
+              <span>Confirmo que mis <b>referencias son mayores de 18 años</b> y tienen un <b>WhatsApp válido</b>, y entiendo que si <b>no logran comunicarse conmigo</b> podrán <b>comunicarse con mis referencias</b>. <span class="req">*</span></span></label>
+            <small class="fieldErr" id="e_agreeRefs"></small>
           </div>
           <label class="agree" id="agreeLabel"><input type="checkbox" name="agree" id="agree" required>
             <span>He leído y acepto los <b>Términos y Condiciones</b> del préstamo. <span class="req">*</span></span></label>
           <small class="fieldErr" id="e_agree"></small>
+          <label class="agree" id="agreeDataLabel"><input type="checkbox" name="agreeData" id="agreeData" required>
+            <span>Autorizo a ${lender} a <b>capturar, almacenar y tratar mi información personal</b> y la documentación aportada para evaluar, otorgar y gestionar este préstamo, conforme a la Ley 25.326 de Protección de Datos Personales. <span class="req">*</span></span></label>
+          <small class="fieldErr" id="e_agreeData"></small>
           ${honeypotTrapHtml_()}
           <button type="submit" id="btn">Enviar solicitud</button>
           </div><!-- /paso 6 -->
@@ -3251,7 +3264,10 @@ function intakeSmartHtml_(offer) {
           case 'agreeMora':{var okM=el_('agreeMora').checked;setErr('agreeMora',okM?'':'Debe aceptar el recargo por mora.');el_('agreeMoraLabel').classList.toggle('invalid',!okM);return okM;}
           case 'agreeConseq':{var okC=el_('agreeConseq').checked;setErr('agreeConseq',okC?'':'Debe aceptar las consecuencias del impago.');el_('agreeConseqLabel').classList.toggle('invalid',!okC);return okC;}
           case 'agreeContact':{var okK=el_('agreeContact').checked;setErr('agreeContact',okK?'':'Debe aceptar la condición sobre comunicación y préstamos futuros.');el_('agreeContactLabel').classList.toggle('invalid',!okK);return okK;}
+          case 'agreeOwnLoan':{var okO=el_('agreeOwnLoan').checked;setErr('agreeOwnLoan',okO?'':'Debe confirmar que el préstamo es a su nombre y es su responsabilidad pagarlo.');el_('agreeOwnLoanLabel').classList.toggle('invalid',!okO);return okO;}
+          case 'agreeRefs':{var okRf=el_('agreeRefs').checked;setErr('agreeRefs',okRf?'':'Debe confirmar que sus referencias son mayores de 18 años, tienen WhatsApp válido y autoriza su contacto.');el_('agreeRefsLabel').classList.toggle('invalid',!okRf);return okRf;}
           case 'agree':{var ok=el_('agree').checked;setErr('agree',ok?'':'Debe aceptar los Términos y Condiciones para enviar la solicitud.');el_('agreeLabel').classList.toggle('invalid',!ok);return ok;}
+          case 'agreeData':{var okD=el_('agreeData').checked;setErr('agreeData',okD?'':'Debe autorizar la captura y el almacenamiento de su información para enviar la solicitud.');el_('agreeDataLabel').classList.toggle('invalid',!okD);return okD;}
           case 'payDetails':{var needP=payNeedsAccount();return setErr('payDetails', needP && !String(el_('payDetails').value).trim() ? 'Ingresá la cuenta (alias, CBU o CVU) donde vas a recibir el dinero.' : '', el_('payDetails'));}
           case 'acctOwn':return setErr('acctOwn', document.querySelector('input[name="acctOwn"]:checked') ? '' : 'Indicá si la cuenta está a tu nombre.');
           case 'holderName':return setErr('holderName',vHolderNameC(el_('holderName').value),el_('holderName'));
@@ -3284,7 +3300,7 @@ function intakeSmartHtml_(offer) {
       bindLive('amount',amountEl);bindLive('term',termEl);bindLive('notes',el_('notes'));
       bindLive('dniPhoto',el_('dniPhoto'));bindLive('cuilPhoto',el_('cuilPhoto'));
       ['ref1Name','ref1Rel','ref1Phone','ref2Name','ref2Rel','ref2Phone','ref3Name','ref3Rel','ref3Phone'].forEach(function(k){bindLive(k,el_(k));});
-      ['agreeRepay','agreeMora','agreeConseq','agreeContact','agree'].forEach(function(k){el_(k).addEventListener('change',function(){checkField(k);});});
+      ['agreeRepay','agreeMora','agreeConseq','agreeContact','agreeOwnLoan','agreeRefs','agree','agreeData'].forEach(function(k){el_(k).addEventListener('change',function(){checkField(k);});});
       function clearErrors(keys){keys.forEach(function(k){setErr(k,'',el_(k));});}
 
       // Cuenta de destino: por defecto es la del solicitante; si elige la de un tercero, los
@@ -3574,7 +3590,7 @@ function intakeSmartHtml_(offer) {
         var reusing=el_('reuseRefs')&&el_('reuseRefs').value==='1';
         var refKeys=reusing?[]:['ref1Name','ref1Rel','ref1Phone','ref2Name','ref2Rel','ref2Phone','ref3Name','ref3Rel','ref3Phone'];
         var keys=['email2','dni','fullName','phone','cuil','address'].concat(refKeys)
-          .concat(['amount','term','notes','agreeRepay','agreeMora','agreeConseq','agreeContact','agree','dniPhoto','cuilPhoto']);
+          .concat(['amount','term','notes','agreeRepay','agreeMora','agreeConseq','agreeContact','agreeOwnLoan','agreeRefs','agree','agreeData','dniPhoto','cuilPhoto']);
         if(payNeedsAccount()){ keys=keys.concat(['payDetails','acctOwn']); if(isThirdParty()) keys=keys.concat(THIRD_KEYS); } // cuenta de destino / titular
         var firstBad=null;
         keys.forEach(function(k){if(!checkField(k)&&!firstBad)firstBad=k;});
@@ -3682,7 +3698,7 @@ function intakeSmartHtml_(offer) {
       });
 
       /* ===== Asistente por pasos ===== */
-      var STEP_KEYS={1:['email','dni'],2:['email2','fullName','phone','cuil','address'],3:['ref1Name','ref1Rel','ref1Phone','ref2Name','ref2Rel','ref2Phone','ref3Name','ref3Rel','ref3Phone'],4:['amount','term','notes'],5:['dniPhoto','cuilPhoto'],6:['agreeRepay','agreeMora','agreeConseq','agreeContact','agree']};
+      var STEP_KEYS={1:['email','dni'],2:['email2','fullName','phone','cuil','address'],3:['ref1Name','ref1Rel','ref1Phone','ref2Name','ref2Rel','ref2Phone','ref3Name','ref3Rel','ref3Phone'],4:['amount','term','notes'],5:['dniPhoto','cuilPhoto'],6:['agreeRepay','agreeMora','agreeConseq','agreeContact','agreeOwnLoan','agreeRefs','agree','agreeData']};
       var STEP_LABELS={1:'Identificación',2:'Tus datos',3:'Referencias',4:'El préstamo',5:'Documentación',6:'Confirmación'};
       var MAXSTEP=6, curStep=1;
       function stepValid(n){

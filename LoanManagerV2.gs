@@ -5675,8 +5675,13 @@ function agreementHtml_(loan, sig) {
        pago y las cesiones); y en persona (con constancia por escrito).</p>
     <p>Un mensaje enviado por una vía no hace falta repetirlo por otra, y el registro de envío o entrega prueba que se mandó. Hay que
        avisar a la otra parte dentro de los 5 días si cambia un domicilio, un correo o un teléfono; hasta entonces valen los datos que
-       figuran. Las llamadas y mensajes sobre el pago se hacen entre las 08:00 y las 21:00, solo al Prestatario —nunca a su empleador, su
-       familia ni a terceros— y no pueden ser abusivos, intimidatorios ni excesivos.</p>
+       figuran. Las llamadas y mensajes sobre el pago se hacen entre las 08:00 y las 21:00 y se dirigen al Prestatario; no se contacta a
+       su empleador ni a terceros ajenos al préstamo.</p>
+    <p>Si el Prestamista no logra comunicarse con el Prestatario —por falta de respuesta o por datos de contacto desactualizados—, queda
+       autorizado a comunicarse con las referencias que el Prestatario indicó y autorizó al solicitar el préstamo, al solo efecto de
+       reubicarlo, sin revelar más información del préstamo que la necesaria para ese fin. El Prestatario declara que cada referencia es
+       mayor de 18 años, cuenta con un WhatsApp válido y prestó su conformidad para ser contactada. Ningún contacto puede ser abusivo,
+       intimidatorio ni excesivo.</p>
 
     <h2>8. Cancelar dentro de los 10 días</h2>
     <p>El Prestatario puede arrepentirse y dejar sin efecto este préstamo dentro de los primeros 10 días. El plazo se cuenta desde que
@@ -5686,8 +5691,9 @@ function agreementHtml_(loan, sig) {
 
     <h2>9. Lo que declara el Prestatario</h2>
     <p>El Prestatario confirma que todo lo que le informó al Prestamista es verdadero y está actualizado; que las cuentas que dio son
-       suyas; que no está en quiebra, en concurso ni con restricciones sobre sus bienes; que el dinero con el que va a pagar tiene origen
-       lícito; que leyó la cláusula 2 antes de firmar; y que recibió una copia completa de este contrato.</p>
+       suyas; que <b>este préstamo es a su nombre y es de su exclusiva responsabilidad devolverlo, aunque el dinero se entregue a un
+       tercero o lo utilice otra persona</b>; que no está en quiebra, en concurso ni con restricciones sobre sus bienes; que el dinero con
+       el que va a pagar tiene origen lícito; que leyó la cláusula 2 antes de firmar; y que recibió una copia completa de este contrato.</p>
 
     <h2>10. Firma electrónica</h2>
     <p>Las dos partes acuerdan firmar este contrato en forma electrónica y aceptan que es válido. El Prestatario reconoce como propia la
