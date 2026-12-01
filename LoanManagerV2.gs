@@ -134,6 +134,7 @@ function onOpen() {
     .addItem('🔄 Reestructurar préstamo vencido (congelar mora + plan de cuotas)', 'restructurarPrestamoUI')
     .addItem('✔ Mover préstamos saldados → hoja Saldados', 'moveClearedBorrowersConfirm')
     .addItem('✉ Reenviar enlace de firma (fila seleccionada)', 'resendSigningLink_')
+    .addItem('📲 Configurar mensaje de aprobación por WhatsApp', 'configurarMensajeAprobacionWA')
     .addSubMenu(ui.createMenu('❄ Congelar préstamo (fila activa)')
       .addItem('❄ Congelar préstamo (la mora deja de crecer)…', 'congelarPrestamoFilaActiva')
       .addItem('☀ Descongelar préstamo (la mora vuelve a correr)', 'descongelarPrestamoFilaActiva'))
@@ -1102,6 +1103,9 @@ function setupSettings_(ss) {
     ['Días para plazo final de cobranza', '7'],
     ['WhatsApp — Plantilla de contrato firmado', 'contrato_firmado'],
     ['WhatsApp — Idioma de contrato firmado', 'es_AR'],
+    ['WhatsApp — Plantilla de aprobación', 'prestamo_aprobado_firma'],
+    ['WhatsApp — Idioma de aprobación', 'es_AR'],
+    ['WhatsApp — Mostrar pop-up al aprobar (SÍ/NO)', 'NO'],
     ['Límite inicial (préstamo nuevo)', '150000'],
     ['Incremento de graduación', '50000'],
     ['Límite máximo por historial (graduación)', '500000'],
@@ -6801,12 +6805,57 @@ function approveWaMessage_(name, loanId, link) {
     .replace(/\{link\}/g, String(link || '').trim() || '(falta configurar la URL de la app web)')
     .replace(/\{empresa\}/g, companyName_());
 }
-/** URL de WhatsApp Web (web.whatsapp.com/send) con el mensaje de aprobación ya armado; '' si no hay
+/**
+ * Menú: abre un diálogo para configurar el mensaje de aprobación manual por WhatsApp.
+ * Si la URL de la app ya está cargada en Configuración, NO vuelve a pedirla.
+ * Si no está cargada, pide el alias/enlace corto primero (una sola vez).
+ */
+function configurarMensajeAprobacionWA() {
+  return guard_('configurarMensajeAprobacionWA', function () {
+    const ui = SpreadsheetApp.getUi();
+    const urlKey = 'URL de la app web (enlaces a clientes)';
+    let appUrl = String(getSetting_(urlKey) || '').trim();
+    if (!appUrl) {
+      const r = ui.prompt('WhatsApp de aprobación — URL de la app',
+        'Pegá el enlace corto (alias / tinyurl) de tu app web, sin parámetros.\n' +
+        'Ejemplo: https://tinyurl.com/Impulso-credito\n\n' +
+        'Una vez guardado, no se te volverá a pedir.',
+        ui.ButtonSet.OK_CANCEL);
+      if (r.getSelectedButton() !== ui.Button.OK) return 'Cancelado.';
+      appUrl = r.getResponseText().replace(/[?#].*$/, '').trim();
+      if (appUrl) setSetting_(urlKey, appUrl);
+    }
+    const curMsg = approveWaTemplate_();
+    const safeMsg = curMsg.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const safeUrl = esc_(appUrl || '(sin configurar)');
+    const html =
+      '<style>body{font-family:Arial,sans-serif;font-size:13px;padding:12px;margin:0}' +
+      'textarea{width:100%;height:190px;font-size:12px;box-sizing:border-box;margin:6px 0}' +
+      '.url{background:#f1f3f4;border-radius:4px;padding:4px 8px;font-size:12px;margin-bottom:8px;word-break:break-all}' +
+      'small{color:#666;font-size:11px}.btn{padding:8px 18px;background:#1a73e8;color:#fff;border:0;border-radius:4px;cursor:pointer;margin-right:6px}</style>' +
+      '<p style="margin:0 0 4px"><b>Mensaje de aprobación manual (wa.me)</b></p>' +
+      '<div class="url">🔗 URL de la app: ' + safeUrl + '</div>' +
+      '<small>Variables: <b>{nombre}</b> (primer nombre), <b>{loanId}</b>, <b>{link}</b> (enlace de firma), <b>{empresa}</b>.</small>' +
+      '<textarea id="m">' + safeMsg + '</textarea>' +
+      '<button class="btn" onclick="save()">Guardar</button><button onclick="google.script.host.close()">Cancelar</button>' +
+      '<script>function save(){google.script.run.withSuccessHandler(function(){google.script.host.close()})' +
+      '.guardarMensajeAprobacionWA_(document.getElementById("m").value)}<\/script>';
+    ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(500).setHeight(340), '📲 WhatsApp de aprobación');
+  });
+}
+/** Callback del diálogo: guarda el mensaje de aprobación editado. */
+function guardarMensajeAprobacionWA_(text) {
+  const val = String(text || '').trim();
+  if (val) setSetting_('Mensaje de WhatsApp de aprobación', val);
+  try { getSS_().toast('Mensaje de aprobación por WhatsApp guardado.', '📲 WhatsApp', 4); } catch (e) {}
+}
+
+/** URL de WhatsApp Web (wa.me) con el mensaje de aprobación ya armado; '' si no hay
  *  teléfono válido. */
 function approveWaUrl_(phone, name, loanId, link) {
   const num = (typeof waNumberAR_ === 'function') ? waNumberAR_(phone) : '';
   if (!num) return '';
-  return 'https://web.whatsapp.com/send?phone=' + num + '&text=' + encodeURIComponent(approveWaMessage_(name, loanId, link));
+  return 'https://wa.me/' + num + '?text=' + encodeURIComponent(approveWaMessage_(name, loanId, link));
 }
 
 /* ===== WhatsApp: OFERTA PRE-APROBADA (mensaje con el link de monto/plazo fijos) =====
@@ -10018,11 +10067,18 @@ function bcraGet_(path) {
  * `bodyParams` = textos para los {{1}}…{{n}} del cuerpo. Lanza error si la respuesta no es 2xx (el llamador
  * lo registra; nunca interrumpe el envío de correos). Reintenta una vez ante 429/5xx, igual que bcraGet_.
  */
-function sendWhatsAppTemplate_(toDigits, templateName, langCode, bodyParams) {
+function sendWhatsAppTemplate_(toDigits, templateName, langCode, bodyParams, buttonUrlParam) {
   const wa = waConfig_();
   if (!wa) throw new Error('WhatsApp sin configurar (falta token o Phone Number ID).');
   if (typeof TEST_MODE !== 'undefined' && TEST_MODE) return { testMode: true, to: String(toDigits), template: templateName, params: bodyParams };
   const url = 'https://graph.facebook.com/' + wa.version + '/' + wa.phoneId + '/messages';
+  const components = [{
+    type: 'body',
+    parameters: (bodyParams || []).map(function (p) { return { type: 'text', text: waSanitizeParam_(p) }; })
+  }];
+  if (buttonUrlParam != null && String(buttonUrlParam).trim()) {
+    components.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: waSanitizeParam_(buttonUrlParam) }] });
+  }
   const payload = {
     messaging_product: 'whatsapp',
     to: String(toDigits),
@@ -10030,10 +10086,7 @@ function sendWhatsAppTemplate_(toDigits, templateName, langCode, bodyParams) {
     template: {
       name: templateName,
       language: { code: langCode },
-      components: [{
-        type: 'body',
-        parameters: (bodyParams || []).map(function (p) { return { type: 'text', text: waSanitizeParam_(p) }; })
-      }]
+      components: components
     }
   };
   const opts = {
@@ -10991,6 +11044,12 @@ function whatsAppActivo_() {
   const v = String(getSetting_('WhatsApp activo (SÍ/NO)') || '').trim().toUpperCase();
   return v === 'SÍ' || v === 'SI';
 }
+/** ¿Mostrar el pop-up de WhatsApp al aprobar un préstamo? Por defecto NO (el template automático
+ *  ya envía el aviso; el pop-up queda como opción configurable). */
+function waPopupAlAprobar_() {
+  const v = String(getSetting_('WhatsApp — Mostrar pop-up al aprobar (SÍ/NO)') || '').trim().toUpperCase();
+  return v === 'SÍ' || v === 'SI';
+}
 /** Configuración de WhatsApp (Meta Cloud API) desde "Configuración".
  *  Devuelve null si falta el token o el Phone Number ID (se trata como "sin configurar"). */
 function waConfig_() {
@@ -11467,6 +11526,9 @@ function instalarAvisosVencimiento() {
       ['WhatsApp — Días de aviso antes del vencimiento', '3'],
       ['WhatsApp — Plantilla de contrato firmado', 'contrato_firmado'],
       ['WhatsApp — Idioma de contrato firmado', 'es_AR'],
+      ['WhatsApp — Plantilla de aprobación', 'prestamo_aprobado_firma'],
+      ['WhatsApp — Idioma de aprobación', 'es_AR'],
+      ['WhatsApp — Mostrar pop-up al aprobar (SÍ/NO)', 'NO'],
       ['Mensaje de WhatsApp de aprobación', APPROVE_WA_DEFAULT],
       ['Mensaje de WhatsApp de oferta', OFFER_WA_DEFAULT],
       ['Mensaje de WhatsApp de rechazo', REJECT_WA_DEFAULT],

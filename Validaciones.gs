@@ -414,9 +414,10 @@ function clientesRows_() {
     cBloq = ccol_('Bloqueado', 0), cBloqM = ccol_('Motivo de bloqueo', 0),
     cNoRec = ccol_('Recordatorios desactivados', 0),
     cFraude = ccol_('Fraude', 0), cFraudeM = ccol_('Motivo de fraude', 0),
-    cAlto = ccol_('Alto riesgo', 0), cAltoM = ccol_('Motivo alto riesgo', 0);
+    cAlto = ccol_('Alto riesgo', 0), cAltoM = ccol_('Motivo alto riesgo', 0),
+    cPay = ccol_('Forma de Pago', 0);
   const width = Math.max(cId, cName, cEmail, cDni, cPhone, cDniN, cEmailN, cPhoneN, cCuil, cAddr,
-    cR1N, cR1R, cR1P, cR2N, cR2R, cR2P, cR3N, cR3R, cR3P, cBloq, cBloqM, cNoRec, cFraude, cFraudeM, cAlto, cAltoM);
+    cR1N, cR1R, cR1P, cR2N, cR2R, cR2P, cR3N, cR3R, cR3P, cBloq, cBloqM, cNoRec, cFraude, cFraudeM, cAlto, cAltoM, cPay);
   const cell = (r, c) => c ? String(r[c - 1] || '').trim() : '';
   const data = sh.getRange(2, 1, sh.getLastRow() - 1, width).getValues();
   _clientesRowsCache = data.map((r, i) => ({
@@ -440,6 +441,7 @@ function clientesRows_() {
     fraudeMotivo: cell(r, cFraudeM),
     altoRiesgo: (function () { const v = cAlto ? r[cAlto - 1] : ''; return v === true || /^(sí|si|true|verdadero)$/i.test(String(v == null ? '' : v).trim()); })(),
     altoRiesgoMotivo: cell(r, cAltoM),
+    payMethod: cell(r, cPay),
     row: i + 2,
   })).filter(o => o.id || o.dniNorm || o.emailNorm);
   return _clientesRowsCache;
@@ -1185,7 +1187,8 @@ function lookupClienteForIntake(email, dni) {
       res.client = { clientId: cByDni.id, name: cByDni.name, phone: cByDni.phone, email: cByDni.email, cuil: cByDni.cuil || '', address: cByDni.address || '',
         ref1Name: cByDni.ref1Name || '', ref1Rel: cByDni.ref1Rel || '', ref1Phone: cByDni.ref1Phone || '',
         ref2Name: cByDni.ref2Name || '', ref2Rel: cByDni.ref2Rel || '', ref2Phone: cByDni.ref2Phone || '',
-        ref3Name: cByDni.ref3Name || '', ref3Rel: cByDni.ref3Rel || '', ref3Phone: cByDni.ref3Phone || '' };
+        ref3Name: cByDni.ref3Name || '', ref3Rel: cByDni.ref3Rel || '', ref3Phone: cByDni.ref3Phone || '',
+        payMethod: cByDni.payMethod || '' };
       // ¿Ya tiene las dos primeras referencias completas? → se precargan (editable).
       res.hasRefs = !!(cByDni.ref1Name && cByDni.ref1Phone && cByDni.ref2Name && cByDni.ref2Phone);
       // ¿Tiene también la tercera? Si no, el formulario la pide antes de continuar.
@@ -3424,6 +3427,15 @@ function intakeSmartHtml_(offer) {
           el_('phone').value=r.client.phone||'';
           el_('cuil').value=r.client.cuil||'';cuilWrap.style.display='';el_('address').value=r.client.address||'';
           (function(){var ei2=document.getElementById('email2');if(ei2)ei2.value=emailEl.value;})();
+          // Precarga alias/CBU/CVU de la última solicitud para que el cliente no lo reingrese.
+          (function(){
+            var pm=r.client&&r.client.payMethod?r.client.payMethod:'';
+            if(!pm)return;
+            var sep=pm.indexOf(' — '),pmSel=sep>=0?pm.slice(0,sep).trim():pm,pmDet=sep>=0?pm.slice(sep+3).trim():'';
+            var pmEl=el_('payMethod');
+            if(pmEl&&pmSel){for(var i=0;i<pmEl.options.length;i++){if(pmEl.options[i].value===pmSel){pmEl.selectedIndex=i;break;}}pmEl.dispatchEvent(new Event('change'));}
+            var pdEl=el_('payDetails');if(pdEl&&pmDet){pdEl.value=pmDet;}
+          })();
           applyRefs(r);
         }else{
           modeEl.value='new';clientIdEl.value='';

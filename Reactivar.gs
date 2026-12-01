@@ -1330,7 +1330,21 @@ function approveApplicantV2_(ss, bs, nb, row, m, override) {
         else bs.getRange(tRow, firmarCol).setValue('sin teléfono');
       }
     } catch (e) { logError_('approveApplicantV2_:firmarCol', e); }
-    if (waUrl && !_approveWaSuppressDialog) { try { openWhatsAppDialog_(waUrl, String(name || '').split(/\s+/)[0] || name); } catch (e) { logError_('approveApplicantV2_:waDialog', e); } }
+    if (waUrl && !_approveWaSuppressDialog && (typeof waPopupAlAprobar_ === 'function') && waPopupAlAprobar_()) { try { openWhatsAppDialog_(waUrl, String(name || '').split(/\s+/)[0] || name); } catch (e) { logError_('approveApplicantV2_:waDialog', e); } }
+    // Envío automático por plantilla Cloud API (prestamo_aprobado_firma).
+    try {
+      if (whatsAppActivo_() && waConfig_()) {
+        const toWa = (typeof waNumberAR_ === 'function') ? waNumberAR_(phone) : '';
+        if (toWa) {
+          const tplAprobado = String(getSetting_('WhatsApp — Plantilla de aprobación') || '').trim() || 'prestamo_aprobado_firma';
+          const langAprobado = String(getSetting_('WhatsApp — Idioma de aprobación') || '').trim() || 'es_AR';
+          const firstName = String(name || '').split(/\s+/)[0] || name;
+          // La plantilla ya tiene la URL base como parte estática; solo se pasa el sufijo dinámico.
+          const btnParam = firmaLink ? firmaLink.replace(/^.*[?&]loan=/, '') : loanId;
+          sendWhatsAppTemplate_(toWa, tplAprobado, langAprobado, [firstName, loanId], btnParam);
+        }
+      }
+    } catch (e) { logError_('approveApplicantV2_:waTemplate', e); }
   } catch (e) { logError_('approveApplicantV2_:wa', e); }
 
   // V-41 (ADVIERTE) — alerta de fraude por conexión, re-evaluada al aprobar (las referencias y el
@@ -1382,6 +1396,45 @@ function verifyApplicantV2_(nb, row, override) {
       try { ss.toast(res.msg, '⚠ No aprobado', 8); } catch (e) { }
     }
     return res;
+  });
+}
+
+/**
+ * Siembra los ajustes de la plantilla de WhatsApp de aprobación si aún no existen.
+ * Ejecutar una vez desde el editor para aplicar el nuevo envío automático por plantilla.
+ * Idempotente: no pisa valores ya configurados.
+ */
+function configurarPlantillaAprobacion() {
+  return guard_('configurarPlantillaAprobacion', function () {
+    const ss = getSS_();
+    const cfgName = 'Configuración';
+    const sh = ss.getSheetByName(cfgName);
+    if (!sh) throw new Error('No se encontró la hoja "' + cfgName + '".');
+    const nuevos = [
+      ['WhatsApp — Plantilla de aprobación', 'prestamo_aprobado_firma'],
+      ['WhatsApp — Idioma de aprobación', 'es_AR'],
+    ];
+    let agregados = [], yaExisten = [];
+    nuevos.forEach(function (par) {
+      const clave = par[0], valor = par[1];
+      const data = sh.getDataRange().getValues();
+      let found = false;
+      for (let i = 0; i < data.length; i++) {
+        if (String(data[i][0]).trim() === clave) { found = true; break; }
+      }
+      if (!found) {
+        const last = sh.getLastRow();
+        sh.getRange(last + 1, 1).setValue(clave);
+        sh.getRange(last + 1, 2).setValue(valor);
+        agregados.push(clave + ' = ' + valor);
+      } else {
+        yaExisten.push(clave);
+      }
+    });
+    const msg = (agregados.length ? 'Agregados: ' + agregados.join('; ') + '. ' : '') +
+                (yaExisten.length ? 'Ya existían: ' + yaExisten.join('; ') + '.' : '');
+    try { ss.toast(msg, '✅ Plantilla de aprobación', 6); } catch (e) {}
+    return msg;
   });
 }
 
